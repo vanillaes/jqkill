@@ -24,7 +24,7 @@ export function jqkill (contents = '', path) {
     row: -1
   }
   let row = 1
-  let col = 1
+  let lineStart = 0
   let result = false
 
   const lexer = /\$|\(|\w+\(|\.|\)|\r\n|\n|\r|[^$.)\r\n]+/y
@@ -32,25 +32,19 @@ export function jqkill (contents = '', path) {
   while ((matches = lexer.exec(contents)) !== null) {
     match = matches[0]
 
+    // The lexer emits each line break as a single token in every state.
+    if (match === '\n' || match === '\r' || match === '\r\n') {
+      row += 1
+      lineStart = lexer.lastIndex
+    }
+
     switch (state) {
       case 0: // start
-        switch (true) {
-          case match === '$':
-            state = 1
-            hit.value += match
-            hit.row = row
-            hit.col = col
-            col += match.length
-            break
-          case /^(\r\n|\n|\r)$/.test(match):
-            state = 0
-            col = 1
-            row += 1
-            break
-          default:
-            state = 0
-            col += match.length
-            break
+        if (match === '$') {
+          state = 1
+          hit.value += match
+          hit.row = row
+          hit.col = matches.index - lineStart + 1
         }
         break
       case 1: // is function?
@@ -58,12 +52,10 @@ export function jqkill (contents = '', path) {
           case match === '(':
             state = 2
             hit.value += match
-            col += match.length
             break
           case /\w+\(/.test(match):
             state = 2
             hit.value += match
-            col += match.length
             break
           case match === '.':
             state = 1
@@ -93,23 +85,13 @@ export function jqkill (contents = '', path) {
         }
         break
       case 3: // is end?
-        switch (true) {
-          case match === '.':
-            state = 1
-            hit.value += match
-            break
-          case /^(\r\n|\n|\r)$/.test(match):
-            state = 0
-            col = 1
-            row += 1
-            result = true
-            kill(hit)
-            break
-          default:
-            state = 0
-            result = true
-            kill(hit)
-            break
+        if (match === '.') {
+          state = 1
+          hit.value += match
+        } else {
+          state = 0
+          result = true
+          kill(hit)
         }
         break
     }

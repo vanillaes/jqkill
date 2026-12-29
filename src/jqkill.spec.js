@@ -201,6 +201,33 @@ test('Multi3 - should work with multiple jQuery util methods', async (t) => {
   t.end()
 })
 
+test('Positions - count ignored variables, chains and separators on one line', (t) => {
+  jqkill('$price; $(item).show(); $.get(url)', 'app.js')
+
+  t.deepEqual(errorOutput, [
+    'app.js:1:9: $(item).show()',
+    'app.js:1:25: $.get(url)'
+  ])
+
+  errorOutput = []
+  t.end()
+})
+
+test('Positions - count line breaks after a dollar and inside calls', (t) => {
+  for (const newline of ['\n', '\r\n', '\r']) {
+    const call = ['$(', '  item', ')'].join(newline)
+    jqkill('$' + newline + '  ' + call + '; $(other)')
+
+    t.deepEqual(errorOutput, [
+      '2:3: ' + call,
+      '4:4: $(other)'
+    ])
+
+    errorOutput = []
+  }
+  t.end()
+})
+
 test('setup', (t) => {
   console.error = consoleError
   t.end()
